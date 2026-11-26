@@ -1,0 +1,11 @@
+#preview > div.schematic {
+    background-color: #ffffff; 
+    padding: 20px; 
+    display: flex; 
+    align-items: center;
+    justify-content: center;
+    margin-right: 10vw;
+    border-radius: 8px;
+    width: auto;
+    height: 200px;
+}

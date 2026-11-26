@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pendubot animation</title>
+  <style>
+    html { background: #fff; color-scheme: light; }
+
+    body {
+      box-sizing: border-box;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(12px, 2vw, 20px);
+      height: 100vh;
+      margin: 0;
+      padding: clamp(12px, 2vw, 20px);
+      background: #fff;
+      color: #1e293b;
+      font: clamp(10px, 1.5vw, 14px) system-ui, sans-serif;
+    }
+
+    .monitors {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: clamp(8px, 1.7vw, 16px);
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      padding: clamp(8px, 2vw, 20px);
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #f8fafc, #f1f5f9);
+      box-shadow: 0 4px 16px #0f172a08;
+    }
+
+    .panel-title { margin: 0; font-size: clamp(12px, 1.8vw, 17px); font-weight: 600; }
+    .readouts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(8px, 1.5vw, 14px); }
+    .joint-monitors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 1.5vw, 14px); }
+    .joint-monitor { padding: clamp(4px, 0.9vw, 8px); background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+    .joint-heading { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 4px; color: #64748b; font-size: clamp(8px, 1.1vw, 11px); }
+    .joint-heading strong { color: #334155; font-size: clamp(12px, 1.6vw, 16px); }
+    .joint-monitor svg { width: clamp(40px, 11vw, 104px); height: auto; margin: 2px auto; }
+    .joint-monitor output { display: block; min-width: 0; text-align: center; font-size: clamp(11px, 1.9vw, 18px); font-weight: 600; color: #0f172a; }
+    .monitor-label { color: #475569; }
+    #time { display: block; margin-top: 6px; font-size: clamp(16px, 3.5vw, 32px); font-weight: 600; text-align: left; }
+    .stage { display: grid; place-items: center; min-width: 0; min-height: 0; }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      background: #fff;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .torque-header { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 10px; color: #475569; }
+    .torque-scale { display: flex; justify-content: space-between; align-items: center; }
+    #torque-value { color: #0f172a; font-size: clamp(10px, 2.4vw, 24px); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #torque-meter { position: relative; height: 8px; overflow: hidden; background: #e2e8f0; border-radius: 4px; }
+    #torque-meter::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #64748b; }
+    #torque-fill { position: absolute; height: 100%; background: #2563eb; }
+    .torque-scale { margin-top: 4px; color: #64748b; font-size: 10px; font-variant-numeric: tabular-nums; }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: clamp(9px, 1.3vw, 12px); color: #475569; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { box-sizing: border-box; display: inline-block; width: 12px; height: 12px; }
+    .motor-key { border-radius: 3px; background: #334155; }
+    .hinge-key { border: 2px solid #334155; border-radius: 50%; background: #fff; }
+    button { min-width: 64px; padding: 5px 10px; background: #f8fafc; color: #1e293b; border: 1px solid #cbd5e1; border-radius: 5px; }
+    input { flex: 1; min-width: 0; accent-color: #2563eb; }
+    output { min-width: 6ch; text-align: right; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <aside class="monitors" aria-label="Simulation monitors">
+    <h1 class="panel-title">Simulation</h1>
+    <div class="readouts">
+    <section aria-label="Elapsed time">
+      <div class="monitor-label">Elapsed time</div>
+      <output id="time" for="frame" aria-label="Elapsed time"></output>
+    </section>
+  <section aria-label="Shoulder torque">
+    <div class="torque-header"><span>Shoulder torque</span><output id="torque-value">— N·m</output></div>
+    <div id="torque-meter" role="meter" aria-label="Shoulder torque" aria-valuemin="-1" aria-valuemax="1" aria-valuetext="Torque not supplied">
+      <div id="torque-fill"></div>
+    </div>
+    <div class="torque-scale"><span id="torque-min">—</span><span>0</span><span id="torque-max">—</span></div>
+  </section>
+    </div>
+    <div class="joint-monitors" aria-label="Joint angles">
+      <section class="joint-monitor" aria-label="Shoulder angle monitor">
+        <div class="joint-heading"><strong>q₁</strong><span>Shoulder</span></div>
+        <svg id="q1-dial" viewBox="0 0 100 108" role="img" aria-label="Shoulder angle">
+          <circle cx="50" cy="50" r="43" fill="none" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="1 6.5" />
+          <circle cx="50" cy="50" r="35" fill="#eff6ff" stroke="#dbeafe" stroke-width="2" />
+          <g id="q1-pointer" stroke="#2563eb" fill="#2563eb">
+            <path d="M50,44 V80" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="50" cy="85" r="4" stroke="#fff" stroke-width="2" />
+          </g>
+          <circle cx="50" cy="50" r="4" fill="#2563eb" />
+          <text x="50" y="105" text-anchor="middle" font-size="8" fill="#64748b">0°</text>
+        </svg>
+        <output id="q1-value" aria-label="Shoulder angle in degrees">0.0°</output>
+      </section>
+      <section class="joint-monitor" aria-label="Relative elbow angle monitor">
+        <div class="joint-heading"><strong>q₂</strong><span>Elbow · relative</span></div>
+        <svg id="q2-dial" viewBox="0 0 100 108" role="img" aria-label="Relative elbow angle">
+          <circle cx="50" cy="50" r="43" fill="none" stroke="#cbd5e1" stroke-width="3" stroke-dasharray="1 6.5" />
+          <circle cx="50" cy="50" r="35" fill="#f5f3ff" stroke="#ede9fe" stroke-width="2" />
+          <g id="q2-pointer" stroke="#7c3aed" fill="#7c3aed">
+            <path d="M50,44 V80" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="50" cy="85" r="4" stroke="#fff" stroke-width="2" />
+          </g>
+          <circle cx="50" cy="50" r="4" fill="#7c3aed" />
+          <text x="50" y="105" text-anchor="middle" font-size="8" fill="#64748b">0°</text>
+        </svg>
+        <output id="q2-value" aria-label="Relative elbow angle in degrees">0.0°</output>
+      </section>
+    </div>
+    <div class="controls">
+      <button id="play" type="button">Play</button>
+      <input id="frame" type="range" min="0" step="1" value="0" aria-label="Animation frame">
+    </div>
+    <div class="legend">
+      <span><i class="motor-key" aria-hidden="true"></i>Shoulder motor</span>
+      <span><i class="hinge-key" aria-hidden="true"></i>Passive elbow</span>
+    </div>
+  </aside>
+  <main class="stage">
+  <svg viewBox="-1.06 -1.06 2.12 2.12" role="img" aria-labelledby="mechanism-title mechanism-description">
+    <title id="mechanism-title">Wall-mounted Pendubot</title>
+    <desc id="mechanism-description">A fixed shoulder motor drives the first link. The elbow is a small, unpowered pin joint.</desc>
+    <defs>
+      <pattern id="wall-hatch" width="0.035" height="0.035" patternUnits="userSpaceOnUse">
+        <path d="M-0.01,0.01 L0.01,-0.01 M0,0.035 L0.035,0 M0.025,0.045 L0.045,0.025"
+              fill="none" stroke="#94a3b8" stroke-width="0.006" />
+      </pattern>
+    </defs>
+    <g id="tip-trail" fill="none" stroke="#0ea5e9" stroke-width="0.012"
+       stroke-linecap="round" aria-label="Tip trail fading over the last 3 seconds"></g>
+    <!-- Fixed wall, mounting plate, and bracket behind the moving mechanism. -->
+    <g aria-label="Fixed wall attachment">
+      <rect x="-0.28" y="-0.19" width="0.065" height="0.38" fill="url(#wall-hatch)" />
+      <path d="M-0.215,-0.19 V0.19" stroke="#64748b" stroke-width="0.012" />
+      <rect x="-0.21" y="-0.15" width="0.035" height="0.30" rx="0.008" fill="#cbd5e1" stroke="#64748b" stroke-width="0.008" />
+      <path d="M-0.175,-0.075 H-0.07 V0.075 H-0.175" fill="#e2e8f0" stroke="#64748b" stroke-width="0.012" />
+      <g fill="#475569">
+        <circle cx="-0.192" cy="-0.115" r="0.009" />
+        <circle cx="-0.192" cy="0.115" r="0.009" />
+      </g>
+    </g>
+    <!-- Stationary motor housing: larger, darker, and visibly bolted down. -->
+    <g aria-label="Shoulder motor housing">
+      <rect x="-0.115" y="-0.12" width="0.23" height="0.24" rx="0.035" fill="#334155" stroke="#0f172a" stroke-width="0.012" />
+      <path d="M-0.075,-0.12 V-0.075 M-0.025,-0.12 V-0.085 M0.025,-0.12 V-0.085 M0.075,-0.12 V-0.075
+               M-0.075,0.075 V0.12 M-0.025,0.085 V0.12 M0.025,0.085 V0.12 M0.075,0.075 V0.12"
+            stroke="#64748b" stroke-width="0.009" />
+      <g fill="#cbd5e1">
+        <circle cx="-0.085" cy="-0.085" r="0.009" />
+        <circle cx="0.085" cy="-0.085" r="0.009" />
+        <circle cx="-0.085" cy="0.085" r="0.009" />
+        <circle cx="0.085" cy="0.085" r="0.009" />
+      </g>
+    </g>
+    <polyline id="links" fill="none" stroke="#2563eb" stroke-width="0.028"
+              stroke-linecap="round" stroke-linejoin="round" />
+    <g id="shoulder-shaft" aria-label="Driven shoulder shaft">
+      <circle r="0.065" fill="#dbeafe" stroke="#0f172a" stroke-width="0.012" />
+      <path d="M0,0.025 V0.05" stroke="#2563eb" stroke-width="0.012" stroke-linecap="round" />
+      <circle r="0.018" fill="#2563eb" />
+    </g>
+    <!-- A bare bearing and central pin, without a motor housing. -->
+    <g id="elbow" aria-label="Passive elbow pin joint">
+      <circle r="0.043" fill="#fff" stroke="#334155" stroke-width="0.012" />
+      <circle r="0.013" fill="#64748b" />
+    </g>
+    <circle id="tip" r="0.022" fill="#2563eb" />
+  </svg>
+  </main>
+
+  <script type="application/json" id="trajectory">__TRAJECTORY__</script>
+  <script>
+    const {angles, lengths: [l1, l2], dt, torques = null} = JSON.parse(document.querySelector('#trajectory').textContent);
+    const links = document.querySelector('#links');
+    const shoulderShaft = document.querySelector('#shoulder-shaft');
+    const elbow = document.querySelector('#elbow');
+    const tip = document.querySelector('#tip');
+    const play = document.querySelector('#play');
+    const slider = document.querySelector('#frame');
+    const time = document.querySelector('#time');
+    const jointMonitors = [1, 2].map(joint => ({
+      pointer: document.querySelector(`#q${joint}-pointer`),
+      value: document.querySelector(`#q${joint}-value`),
+      dial: document.querySelector(`#q${joint}-dial`),
+    }));
+    const torqueValue = document.querySelector('#torque-value');
+    const torqueMeter = document.querySelector('#torque-meter');
+    const torqueFill = document.querySelector('#torque-fill');
+    const torqueLimit = torques === null ? 1 : torques.reduce((limit, u) => Math.max(limit, Math.abs(u)), 1);
+    torqueMeter.setAttribute('aria-valuemin', -torqueLimit);
+    torqueMeter.setAttribute('aria-valuemax', torqueLimit);
+    if (torques !== null) {
+      document.querySelector('#torque-min').textContent = `−${torqueLimit.toFixed(1)}`;
+      document.querySelector('#torque-max').textContent = `+${torqueLimit.toFixed(1)} N·m`;
+    }
+    const firstLength = l1 / (l1 + l2);
+    const secondLength = l2 / (l1 + l2);
+    const tips = angles.map(([q1, q2]) => [
+      firstLength * Math.sin(q1) + secondLength * Math.sin(q1 + q2),
+      firstLength * Math.cos(q1) + secondLength * Math.cos(q1 + q2),
+    ]);
+    const trailWindow = 3;
+    const trail = document.querySelector('#tip-trail');
+    const trailSegments = Array.from({length: Math.min(angles.length - 1, Math.ceil(trailWindow / dt) + 1)}, () => {
+      const segment = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      trail.appendChild(segment);
+      return segment;
+    });
+    const interval = dt * 1000;
+    let frame = 0;
+    let start;
+    let request = null;
+
+    function draw(index) {
+      frame = index;
+      const [q1, q2] = angles[index];
+      jointMonitors.forEach((monitor, joint) => {
+        const degrees = ((angles[index][joint] * 180 / Math.PI) % 360 + 360) % 360;
+        monitor.pointer.setAttribute('transform', `rotate(${-degrees} 50 50)`);
+        monitor.value.value = `${(Math.round(degrees * 10) / 10 % 360).toFixed(1)}°`;
+        monitor.dial.setAttribute('aria-label', `${joint === 0 ? 'Shoulder' : 'Relative elbow'} angle: ${monitor.value.value}, positive anticlockwise`);
+      });
+      const elbowX = firstLength * Math.sin(q1);
+      const elbowY = firstLength * Math.cos(q1);
+      const tipX = elbowX + secondLength * Math.sin(q1 + q2);
+      const tipY = elbowY + secondLength * Math.cos(q1 + q2);
+      links.setAttribute('points', `0,0 ${elbowX},${elbowY} ${tipX},${tipY}`);
+      shoulderShaft.setAttribute('transform', `rotate(${-q1 * 180 / Math.PI})`);
+      elbow.setAttribute('transform', `translate(${elbowX},${elbowY})`);
+      tip.setAttribute('cx', tipX);
+      tip.setAttribute('cy', tipY);
+      trailSegments.forEach((segment, age) => {
+        const end = index - age;
+        const opacity = Math.max(0, 1 - age * dt / trailWindow);
+        segment.setAttribute('stroke-opacity', end > 0 ? opacity : 0);
+        if (end <= 0 || opacity === 0) return;
+        // Clip the oldest segment when the 3-second cutoff falls between samples.
+        const fraction = Math.max(0, index - trailWindow / dt - (end - 1));
+        const [x, y] = tips[end - 1];
+        segment.setAttribute('x1', x + fraction * (tips[end][0] - x));
+        segment.setAttribute('y1', y + fraction * (tips[end][1] - y));
+        segment.setAttribute('x2', tips[end][0]);
+        segment.setAttribute('y2', tips[end][1]);
+      });
+      if (torques !== null) {
+        const value = torques[index];
+        torqueValue.value = `${value >= 0 ? '+' : ''}${value.toFixed(2)} N·m`;
+        torqueMeter.setAttribute('aria-valuenow', value);
+        torqueMeter.setAttribute('aria-valuetext', torqueValue.value);
+        torqueFill.style.left = `${50 + Math.min(0, value / torqueLimit * 50)}%`;
+        torqueFill.style.width = `${Math.abs(value) / torqueLimit * 50}%`;
+        torqueFill.style.background = value < 0 ? '#d97706' : '#2563eb';
+      }
+      slider.value = index;
+      time.value = `${(index * dt).toFixed(3)} s`;
+    }
+
+    function tick(now) {
+      const next = Math.floor(Math.max(0, now - start) / interval) % angles.length;
+      if (next !== frame) draw(next);
+      request = requestAnimationFrame(tick);
+    }
+
+    function startPlayback() {
+      start = performance.now() - frame * interval;
+      request = requestAnimationFrame(tick);
+      play.textContent = 'Pause';
+    }
+
+    play.addEventListener('click', () => {
+      if (request === null) {
+        startPlayback();
+      } else {
+        cancelAnimationFrame(request);
+        request = null;
+        play.textContent = 'Play';
+      }
+    });
+
+    slider.addEventListener('input', () => {
+      draw(Number(slider.value));
+      start = performance.now() - frame * interval;
+    });
+
+    slider.max = angles.length - 1;
+    draw(0);
+    play.disabled = slider.disabled = angles.length === 1;
+    if (angles.length > 1) startPlayback();
+  </script>
+</body>
+</html>
