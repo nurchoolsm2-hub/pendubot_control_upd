@@ -1,0 +1,25 @@
+{
+  "initial_state": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "perturbed_state": [
+    0.02,
+    -0.02,
+    0.0,
+    0.0
+  ],
+  "velocity_kick": [
+    0.5,
+    -0.5
+  ],
+  "kick_time": 2.0,
+  "dt": 0.02,
+  "horizon": 300,
+  "max_iterations": 1500,
+  "hold_seconds": 10.0,
+  "fine_substeps": 10,
+  "seed": 7
+}

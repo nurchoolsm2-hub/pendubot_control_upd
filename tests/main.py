@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime
 from tests.model import TestPendubotModel
-from path import Path
+from pathlib import Path
 
 available_tests = {
     "pre_run": TestPendubotModel,

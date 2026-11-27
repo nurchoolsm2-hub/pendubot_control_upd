@@ -28,6 +28,24 @@ class PendubotModel:
         d = self.inertia2 + self.m2 * self.r2**2
         return a, b, d
 
+    def discrete_dynamics(self, x, u, dt=0.02):
+        """Differentiable RK4 map with *one constant shoulder torque* per step."""
+        x, u = jnp.asarray(x), jnp.asarray(u)
+        k1 = self.dynamics(x, u)
+        k2 = self.dynamics(x + dt * k1 / 2, u)
+        k3 = self.dynamics(x + dt * k2 / 2, u)
+        k4 = self.dynamics(x + dt * k3, u)
+        return x + dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
+
+    def energy(self, x):
+        """Mechanical energy in joules, with the pivot as potential datum."""
+        x = jnp.asarray(x)
+        q, dq = x[:2], x[2:]
+        M, _, _ = self.equations_of_motion(q, dq)
+        potential = -(self.m1 * self.r1 + self.m2 * self.l1) * self.g * jnp.cos(q[0])
+        potential -= self.m2 * self.g * self.r2 * jnp.cos(q[0] + q[1])
+        return 0.5 * dq @ M @ dq + potential
+
     def equations_of_motion(self, q: jnp.ndarray | np.ndarray, dq: jnp.ndarray | np.ndarray):
         """Calculate M(q), c(q, dq), G(q)"""
         a, b, d = self.helper_terms()
