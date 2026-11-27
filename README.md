@@ -64,7 +64,8 @@ root so the `src` and `ui` packages can be imported.
    [`debugging.ipynb`](debugging.ipynb) and saves the completed experiment.
 4. Use the **Animations**, **Convergence**, **Comparison**, and **Run log** tabs.
 5. In the animation selector, choose the scenario, iLQR/DDP/both, and feedback or
-   open-loop playback, then click **Show animations**.
+   open-loop playback. The display updates automatically and replaces the previous
+   animations. Click **Refresh animations** to restart the current selection.
 
 The first run includes JAX compilation and takes longer. JAX double precision
 is enabled for derivative calculations and unstable upright trajectories.

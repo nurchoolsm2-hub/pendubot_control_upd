@@ -38,6 +38,7 @@ class AnimationPanel:
 
     def __init__(self, experiment=None):
         self.experiment = experiment
+        self._updating_selection = False
         self.scenario = widgets.Dropdown(description="Scenario:", value="fine_velocity_kick",
             options=[(label, key) for key, (label, _) in scenario_labels(experiment).items()],
             layout=widgets.Layout(width="440px"), style={"description_width": "90px"})
@@ -47,12 +48,16 @@ class AnimationPanel:
         self.mode = widgets.Dropdown(description="Execution:", value="feedback",
             options=[("Feedback", "feedback"), ("Open loop", "open_loop")],
             layout=widgets.Layout(width="300px"), style={"description_width": "90px"})
-        self.button = widgets.Button(description="Show animations", icon="play", button_style="info")
+        self.button = widgets.Button(description="Refresh animations", icon="refresh", button_style="info")
         self.output = widgets.Output()
         self.widget = widgets.VBox([
-            widgets.HTML("<p>Choose a recorded run, then click <strong>Show animations</strong>. Playback does not rerun optimization.</p>"),
+            widgets.HTML("<p>Choose a recorded run to update the animation below. "
+                         "Use <strong>Refresh animations</strong> to restart the selected playback. "
+                         "Playback does not rerun optimization.</p>"),
             self.scenario, self.controller, self.mode, self.button, self.output])
         self.button.on_click(self.show)
+        for selector in (self.scenario, self.controller, self.mode):
+            selector.observe(self._selection_changed, names="value")
         self.set_enabled(experiment is not None)
 
     def set_enabled(self, enabled):
@@ -60,14 +65,25 @@ class AnimationPanel:
             field.disabled = not enabled
 
     def set_experiment(self, experiment):
-        self.experiment = experiment
-        value = self.scenario.value
-        self.scenario.options = [(label, key) for key, (label, _) in scenario_labels(experiment).items()]
-        self.scenario.value = value
-        self.set_enabled(True)
+        self._updating_selection = True
+        try:
+            self.experiment = experiment
+            value = self.scenario.value
+            self.scenario.options = [(label, key) for key, (label, _) in scenario_labels(experiment).items()]
+            self.scenario.value = value
+            self.set_enabled(True)
+        finally:
+            self._updating_selection = False
+
+    def _selection_changed(self, change):
+        if (not self._updating_selection and self.experiment is not None
+                and not change["owner"].disabled):
+            self.show()
 
     def show(self, _=None):
-        self.output.clear_output(wait=True)
+        # append_display_data stores displays in this trait; clear it explicitly
+        # so old iframes cannot accumulate when the selection changes.
+        self.output.outputs = ()
         if self.experiment is None:
             self.output.append_display_data(HTML("<p>Run the experiments first.</p>"))
             return
